@@ -1,0 +1,122 @@
+# Warehouse Management System — UI
+
+React + TypeScript single-page app for a 5×5 shuttle warehouse (A1 = transfer point, B1…E5 = 24 storage
+locations), backed by a Django REST Framework API.
+
+- **UI repository** (this one): https://github.com/mr-batwings-dev/warehouse-ui
+- **API repository**: https://github.com/mr-batwings-dev/warehouse-api — setup details in its [README](https://github.com/mr-batwings-dev/warehouse-api#readme)
+- **Hosted UI**: <HOSTED_UI_URL> (login: <HOSTED_UI_URL>/login)
+- **Hosted API**: <HOSTED_API_URL> (health: <HOSTED_API_URL>/health/)
+- Design and decisions: [DESIGN.md](DESIGN.md) · AI usage: [AI_USAGE.md](AI_USAGE.md)
+
+Demo usernames: `demo_admin`, `demo_auditor`, `demo_technician` (passwords are supplied separately, never in this repo).
+
+## Features
+
+| | Admin | Auditor | Technician |
+| --- | :-: | :-: | :-: |
+| Warehouse map + pallet details, shuttle status | ✓ | ✓ | ✓ |
+| Load / unload pallets | ✓ | | ✓ |
+| Auditor dashboard (counts, 7-day chart, stock, movements) | ✓ | ✓ | |
+| User admin (create, role, reset password, remove/restore access) | ✓ | | |
+
+The map updates within ~3 s of changes made in other sessions (polling), and works on phones and desktops.
+
+## Runtimes
+
+- **Node.js 22 LTS** (Vite 8 requires `^20.19.0 || >=22.12.0`; developed on Node 26). npm ≥ 10.
+- **Python 3.12** for the API.
+- Playwright 1.65 with **Chromium**.
+
+## Run locally
+
+API (in the API repo; see its README for details):
+
+```bash
+python3.12 -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt
+export EVAL_ADMIN_PASSWORD=... EVAL_AUDITOR_PASSWORD=... EVAL_TECHNICIAN_PASSWORD=...   # disposable values of your own
+python manage.py migrate --noinput
+python manage.py seed_demo          # idempotent: demo users, shuttle, 7-day sample history
+python manage.py runserver 127.0.0.1:8000 --noreload
+```
+
+UI (this repo):
+
+```bash
+npm install
+VITE_API_BASE_URL=http://127.0.0.1:8000 HOST=127.0.0.1 PORT=5173 npm start
+```
+
+Open http://127.0.0.1:5173 and sign in with one of the demo accounts.
+
+### Environment variables (UI)
+
+| Variable | Used for |
+| --- | --- |
+| `VITE_API_BASE_URL` / `API_BASE_URL` / `REACT_APP_API_BASE_URL` | API base URL baked into the app (first one set wins; default `http://127.0.0.1:8000`) |
+| `HOST`, `PORT` | Dev server bind (defaults `localhost`, `5173`) |
+| `UI_BASE_URL` / `BASE_URL` | Playwright target (default `http://localhost:5173`) |
+| `API_BASE_URL` | Playwright direct API calls for setup/assertions |
+| `EVAL_{ADMIN,AUDITOR,TECHNICIAN}_{USERNAME,PASSWORD}` | Credentials the tests log in with — must match what `seed_demo` was run with |
+| `PLAYWRIGHT_JSON_OUTPUT_FILE` | JSON report path (default `test-results/results.json`) |
+
+See `.env.example` (placeholders only). Nothing reads `.env` automatically for tests; export the
+variables, e.g. `set -a; . ./.env; set +a`.
+
+## Tests
+
+```bash
+npx playwright install chromium     # once
+npm test                            # = playwright test, Chromium, list + full JSON reporter
+```
+
+Both servers must already be running (there is intentionally no `webServer` in `playwright.config.ts`).
+The suite runs serially (`workers: 1`) because all tests share one database.
+
+**What is covered** (14 tests, `tests/`):
+
+- *auth-and-roles*: wrong password message; form login → protected route → logout; per-role navigation
+  and controls (×3 roles) including guarded deep links; **API-level** 401/403 for auditor writes,
+  technician dashboard/user-admin, anonymous access — and that a rejected load changed nothing.
+- *stock-operations*: technician loads through the dialog → map cell/summary/details and API state
+  agree → cancel then confirm unload → location free, A1 still empty; server validation (duplicate
+  pallet in stock shown in the dialog; A1, occupied location and quantity 0 rejected by the API);
+  stale unload after another session already unloaded → 409 message (timers frozen to make it
+  deterministic); **another session's load and unload appear within 5 s**.
+- *dashboard-admin*: dashboard counts equal the live API, 7 history rows, today's value equals the
+  live occupancy, stock table length; shuttle page shows DB values; admin creates a user (weak
+  password refused first), user logs in, role change takes effect, removing access revokes the
+  session and blocks login; phone viewport has no horizontal overflow and the load dialog fits.
+
+**Data strategy**: tests use the seeded demo accounts, find free locations through the API at run
+time, use unique pallet numbers/usernames per run, and unload any pallets they created in `afterEach`.
+The suite therefore repeats against the same database without a reset. It needs at least two free
+storage locations (the seed leaves 11). Users created by the admin test are deactivated, not deleted,
+so they accumulate (`e2e_user-*`).
+
+### Recorded results
+
+Fresh SQLite DB → `migrate` → `seed_demo` → both servers → `npm test`, run twice back-to-back
+(macOS, Node 26.5, Python 3.12, Chromium headless shell 159):
+
+```
+Running 14 tests using 1 worker
+  14 passed (15.9s)
+  14 passed (15.8s)   # second run, same database
+```
+
+JSON stats: `expected: 14, skipped: 0, unexpected: 0, flaky: 0`. API unit tests: `python manage.py test` → 8 passed.
+No tests are skipped or known-failing.
+
+## Hosted deployment
+
+<DEPLOYMENT_NOTES>
+
+## Known limitations
+
+- Live updates use polling (3 s map, 5 s dashboard/shuttle), paused while the tab is hidden.
+- History is bucketed by UTC day, regardless of the viewer's timezone.
+- Pallet details cannot be edited in place; relocation between storage locations is not supported.
+- Users are deactivated rather than deleted; test runs leave deactivated `e2e_user-*` accounts.
+- Sessions last 12 hours; tokens live in `localStorage`.
+- Free-tier hosting may sleep; the first request after idle can take up to a minute.
