@@ -5,8 +5,8 @@ locations), backed by a Django REST Framework API.
 
 - **UI repository** (this one): https://github.com/mr-batwings-dev/warehouse-ui
 - **API repository**: https://github.com/mr-batwings-dev/warehouse-api — setup details in its [README](https://github.com/mr-batwings-dev/warehouse-api#readme)
-- **Hosted UI**: <HOSTED_UI_URL> (login: <HOSTED_UI_URL>/login)
-- **Hosted API**: <HOSTED_API_URL> (health: <HOSTED_API_URL>/health/)
+- **Hosted UI**: https://warehouse-ui-three.vercel.app (login: https://warehouse-ui-three.vercel.app/login)
+- **Hosted API**: https://warehouse-api-weld.vercel.app (health: https://warehouse-api-weld.vercel.app/health/)
 - Design and decisions: [DESIGN.md](DESIGN.md) · AI usage: [AI_USAGE.md](AI_USAGE.md)
 
 Demo usernames: `demo_admin`, `demo_auditor`, `demo_technician` (passwords are supplied separately, never in this repo).
@@ -110,7 +110,25 @@ No tests are skipped or known-failing.
 
 ## Hosted deployment
 
-<DEPLOYMENT_NOTES>
+All on free tiers, no payment method:
+
+| Part | Provider | Notes |
+| --- | --- | --- |
+| UI | Vercel (Hobby), static Vite build | `VITE_API_BASE_URL` set at build time; `vercel.json` rewrites routes to `index.html` |
+| API | Vercel (Hobby), Python serverless function via Vercel's Django preset | `DJANGO_DEBUG=0`, secret key, `DJANGO_ALLOWED_HOSTS`, `CORS_ALLOWED_ORIGINS` set as Vercel env vars |
+| Database | Neon Postgres (free), added through the Vercel Marketplace | `DATABASE_URL` (pooled) injected by the integration |
+
+Migrations and `seed_demo` are run once from a developer machine against Neon's direct
+(unpooled) connection string, with the hosted passwords exported as `EVAL_*`; deploys do not migrate
+automatically. The hosted passwords exist only in the submission form.
+
+Differences from local: Postgres instead of SQLite (same constraints); serverless cold starts
+(first request after idle ≈ 1–3 s) and Neon compute that scales to zero and resumes on the next query;
+the login throttle uses per-instance memory, so it is weaker on serverless.
+
+The full Playwright suite was also run against the hosted UI/API (`UI_BASE_URL` / `API_BASE_URL`
+pointed at the URLs above): 14 passed in 1.3 min. That run left one deactivated `e2e_user-*` account
+on the hosted database.
 
 ## Known limitations
 
@@ -119,4 +137,4 @@ No tests are skipped or known-failing.
 - Pallet details cannot be edited in place; relocation between storage locations is not supported.
 - Users are deactivated rather than deleted; test runs leave deactivated `e2e_user-*` accounts.
 - Sessions last 12 hours; tokens live in `localStorage`.
-- Free-tier hosting may sleep; the first request after idle can take up to a minute.
+- Hosted: serverless cold starts and Neon resume add a few seconds to the first request after idle.

@@ -43,10 +43,14 @@
   `page.clock.install()` and asserts the exact 409 message.
 - Seed initially produced 19/24 occupied, leaving few free spots for tests → tuned the unload ratio
   (now 13/24 occupied).
+- Hosting on Vercel: Django rejected requests because Vercel sends the per-deployment hostname as
+  `Host` → `VERCEL_URL` is now appended to `ALLOWED_HOSTS`. A hand-written `api/index.py` + rewrite
+  made Django see every path as `/api/index` (404) → removed in favour of Vercel's Django preset.
+- Hosted verification: the same Playwright suite was pointed at the hosted URLs and passed 14/14.
 
 ## Remaining uncertainty
 
-- The hosted deployment depends on free-tier providers (sleep/cold starts, DB limits); see README.
+- The hosted deployment depends on free tiers (Vercel Hobby, Neon free); limits or policy changes could affect availability.
 - Behaviour was verified on macOS with Node 26 and Python 3.12; the evaluator's Node 22 / Linux
   environment was not tested directly.
 - Concurrency safety relies on DB unique indexes; it was reasoned about and unit-tested for the
