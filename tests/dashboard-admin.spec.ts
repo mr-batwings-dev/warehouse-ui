@@ -11,6 +11,10 @@ test('auditor dashboard matches live warehouse state and shows 7 days of history
   await page.getByText('Show as table').click()
   const rows = page.getByTestId('history-table').locator('tbody tr')
   await expect(rows).toHaveCount(7)
+  for (const r of await rows.all()) { // every day accounts for all 24 storage locations
+    const [occ, free] = await Promise.all([r.locator('td').nth(1).textContent(), r.locator('td').nth(2).textContent()])
+    expect(Number(occ) + Number(free)).toBe(live.capacity)
+  }
   // today's point is defined as "now", so it must equal the live map
   await expect(rows.last().locator('td').nth(1)).toHaveText(String(live.occupied))
   await expect(page.getByTestId('stock-table').locator('tbody tr')).toHaveCount(live.occupied)

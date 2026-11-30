@@ -83,8 +83,16 @@ of administration). Admins may set other users to any role, including admin.
 visible, refetches immediately when the tab becomes visible, and immediately after the user's own
 operations. Out-of-order responses are discarded. Worst-case staleness ≈ 3 s + request time (< 5 s target).
 
+**Inspection (auditor/admin)**: besides the chart, the dashboard has a stock table with a client-side
+filter, time in stock, and CSV export (cells quoted, leading `= + - @` prefixed with `'` to prevent
+spreadsheet formula injection); stock by product; recent movements; and a server-side **pallet lookup**
+(`/api/pallets/search/`) that also finds pallets that have left, showing where they were, who moved them
+and how long they stayed. The shuttle page shows the last transfer, derived from pallet timestamps
+(one shuttle, so every movement was its movement) instead of a separate field that could drift.
+
 **Failure handling**: network failure → "Cannot reach the server"; polling failures show a non-blocking
-banner and keep the last data; 401 anywhere → token cleared, back to login; 403 shows the server message.
+banner, keep the last data, and flip the map's "● Live" indicator to "● Offline" until the next
+successful poll; 401 anywhere → token cleared, back to login; 403 shows the server message.
 
 **Auth**: username/password → random 160-bit token stored in `localStorage`, sent as `Authorization: Token`.
 No cookies, so no CSRF surface; the trade-off is that XSS could read the token (React escapes output and
@@ -122,6 +130,8 @@ Passwords: Django validators (min 12, not common, not all-numeric) plus no white
 - **Tokens in localStorage** instead of HttpOnly cookies: simpler cross-origin setup (UI and API on
   different hosts); see XSS note above.
 - **No UI component library**: fewer dependencies; the cost is hand-written CSS.
+- **Login throttle in process memory**: works for one local process; on serverless hosting each
+  instance has its own counter, so it is a weaker brake there. A shared cache (DB/Redis) would fix it.
 
 ## 7. Deferred / not done
 

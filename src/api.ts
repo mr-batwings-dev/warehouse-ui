@@ -10,7 +10,10 @@ export interface Pallet {
 export interface Location { code: string; kind: 'transfer' | 'storage'; pallet: Pallet | null }
 export interface Summary { capacity: number; occupied: number; free: number }
 export interface WarehouseState { locations: Location[]; summary: Summary; generated_at: string }
-export interface Shuttle { identifier: string; status: string; battery_percent: number; updated_at: string }
+export interface Shuttle {
+  identifier: string; status: string; battery_percent: number; updated_at: string
+  last_movement: { at: string; kind: 'load' | 'unload'; from: string; to: string; pallet_number: string } | null
+}
 export interface HistoryPoint { date: string; as_of: string; occupied: number; free: number }
 export interface Movement { at: string; kind: 'load' | 'unload'; by: string | null; pallet_number: string; location: string }
 export interface Dashboard {
@@ -63,3 +66,10 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
 }
 
 export const fmtTime = (iso: string | null) => (iso ? new Date(iso).toLocaleString() : '—')
+
+/** "3 d 4 h" / "5 h" / "12 min" between two instants (end defaults to now). */
+export function fmtDuration(fromIso: string, toIso?: string | null) {
+  const mins = Math.max(0, Math.floor(((toIso ? Date.parse(toIso) : Date.now()) - Date.parse(fromIso)) / 60000))
+  const d = Math.floor(mins / 1440), h = Math.floor((mins % 1440) / 60)
+  return d ? `${d} d ${h} h` : h ? `${h} h` : `${mins} min`
+}

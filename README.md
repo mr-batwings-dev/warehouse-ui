@@ -15,9 +15,9 @@ Demo usernames: `demo_admin`, `demo_auditor`, `demo_technician` (passwords are s
 
 | | Admin | Auditor | Technician |
 | --- | :-: | :-: | :-: |
-| Warehouse map + pallet details, shuttle status | ✓ | ✓ | ✓ |
+| Warehouse map + pallet details, shuttle status and last transfer | ✓ | ✓ | ✓ |
 | Load / unload pallets | ✓ | | ✓ |
-| Auditor dashboard (counts, 7-day chart, stock, movements) | ✓ | ✓ | |
+| Auditor dashboard: counts, 7-day chart, filterable stock with time-in-stock and CSV export, stock by product, pallet lookup incl. pallets that left, recent movements | ✓ | ✓ | |
 | User admin (create, role, reset password, remove/restore access) | ✓ | | |
 
 The map updates within ~3 s of changes made in other sessions (polling), and works on phones and desktops.
@@ -73,7 +73,7 @@ npm test                            # = playwright test, Chromium, list + full J
 Both servers must already be running (there is intentionally no `webServer` in `playwright.config.ts`).
 The suite runs serially (`workers: 1`) because all tests share one database.
 
-**What is covered** (14 tests, `tests/`):
+**What is covered** (19 tests, `tests/`):
 
 - *auth-and-roles*: wrong password message; form login → protected route → logout; per-role navigation
   and controls (×3 roles) including guarded deep links; **API-level** 401/403 for auditor writes,
@@ -84,28 +84,38 @@ The suite runs serially (`workers: 1`) because all tests share one database.
   stale unload after another session already unloaded → 409 message (timers frozen to make it
   deterministic); **another session's load and unload appear within 5 s**.
 - *dashboard-admin*: dashboard counts equal the live API, 7 history rows, today's value equals the
-  live occupancy, stock table length; shuttle page shows DB values; admin creates a user (weak
+  live occupancy, every day's occupied + free = 24, stock table length; shuttle page shows DB values; admin creates a user (weak
   password refused first), user logs in, role change takes effect, removing access revokes the
   session and blocks login; phone viewport has no horizontal overflow and the load dialog fits.
+- *inspection-and-failures*: load dialog offers exactly the free storage locations (never A1);
+  **API outage** (requests aborted) shows an "offline" banner, keeps the last map, and recovers;
+  **revoked session** is sent back to login; auditor looks up a pallet that already left stock,
+  filters the stock table, and exports CSV (header + row checked); shuttle page shows the latest transfer.
 
 **Data strategy**: tests use the seeded demo accounts, find free locations through the API at run
 time, use unique pallet numbers/usernames per run, and unload any pallets they created in `afterEach`.
-The suite therefore repeats against the same database without a reset. It needs at least two free
+The suite therefore repeats against the same database without a reset. It logs in once per role and
+reuses that token, so it stays well under the API's default login throttle (60/min per IP) even when
+run back-to-back. It needs at least two free
 storage locations (the seed leaves 11). Users created by the admin test are deactivated, not deleted,
 so they accumulate (`e2e_user-*`).
 
 ### Recorded results
 
-Fresh SQLite DB → `migrate` → `seed_demo` → both servers → `npm test`, run twice back-to-back
-(macOS, Node 26.5, Python 3.12, Chromium headless shell 159):
+Fresh SQLite DB → `migrate` → `seed_demo` → both servers → `npm test`, run three times back-to-back
+on the same database (macOS, Node 26.5, Python 3.12, Chromium headless shell 159):
 
 ```
-Running 14 tests using 1 worker
-  14 passed (15.9s)
-  14 passed (15.8s)   # second run, same database
+Running 19 tests using 1 worker
+  19 passed (26.2s)
+  19 passed (25.7s)
+  19 passed (25.8s)
 ```
 
-JSON stats: `expected: 14, skipped: 0, unexpected: 0, flaky: 0`. API unit tests: `python manage.py test` → 8 passed.
+JSON stats: `expected: 19, skipped: 0, unexpected: 0, flaky: 0`. API unit tests: `python manage.py test` → 12 passed.
+
+An earlier version of the suite logged in for every test and hit the login throttle (`429`) on a
+quick second run when `LOGIN_THROTTLE_RATE` was left at its default; the token reuse above fixed that.
 No tests are skipped or known-failing.
 
 ## Hosted deployment

@@ -12,10 +12,18 @@ export function creds(role: RoleKey) {
   return { username, password }
 }
 
-export async function apiLogin(request: APIRequestContext, role: RoleKey): Promise<string> {
+// One API session per role for the whole run keeps the suite well under the API's per-IP login
+// throttle. Tests that revoke a session ask for a fresh one.
+const tokenCache = new Map<RoleKey, string>()
+
+export async function apiLogin(request: APIRequestContext, role: RoleKey, opts: { fresh?: boolean } = {}): Promise<string> {
+  const cached = tokenCache.get(role)
+  if (cached && !opts.fresh) return cached
   const r = await request.post(`${API}/api/auth/login/`, { data: creds(role) })
   expect(r.status(), `API login as ${role}`).toBe(200)
-  return (await r.json()).token
+  const token = (await r.json()).token
+  if (!opts.fresh) tokenCache.set(role, token)
+  return token
 }
 
 export const auth = (token: string) => ({ Authorization: `Token ${token}` })
@@ -28,8 +36,8 @@ export async function apiGet<T = any>(request: APIRequestContext, token: string,
 
 /** Opens the app already signed in (token injected) so tests don't burn the login throttle. */
 export async function signedInPage(browser: Browser, request: APIRequestContext, role: RoleKey, path = '/',
-  opts: { freezeTimers?: boolean } = {}): Promise<Page> {
-  const token = await apiLogin(request, role)
+  opts: { freezeTimers?: boolean; fresh?: boolean } = {}): Promise<Page> {
+  const token = await apiLogin(request, role, { fresh: opts.fresh })
   const context = await browser.newContext()
   await context.addInitScript(t => localStorage.setItem('wh_token', t), token)
   const page = await context.newPage()

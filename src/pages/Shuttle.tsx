@@ -16,7 +16,13 @@ export default function ShuttlePage() {
             <span data-testid="shuttle-battery">{data.battery_percent}%</span>
             <meter min={0} max={100} low={20} high={50} optimum={100} value={data.battery_percent} aria-label="Battery level" />
           </dd>
-          <dt>Last updated</dt><dd>{fmtTime(data.updated_at)}</dd>
+          <dt>Last transfer</dt>
+          <dd data-testid="shuttle-last-move">
+            {data.last_movement
+              ? `${data.last_movement.from} → ${data.last_movement.to} (${data.last_movement.kind} ${data.last_movement.pallet_number}), ${fmtTime(data.last_movement.at)}`
+              : 'None yet'}
+          </dd>
+          <dt>Record updated</dt><dd>{fmtTime(data.updated_at)}</dd>
         </dl>
       )}
       <p className="muted small">Values are read from the database. Live hardware telemetry is out of scope.</p>

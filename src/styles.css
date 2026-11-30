@@ -89,3 +89,8 @@ tr.inactive td:last-child, tr.inactive td:nth-child(2) { text-decoration: none; 
 .pill { padding: .1rem .55rem; border-radius: 99px; background: #e9ecf1; text-transform: capitalize; }
 .pill.status-idle { background: var(--free-bg); color: #145c33; } .pill.status-fault { background: var(--occ-bg); color: #8e1b1b; }
 details summary { cursor: pointer; margin-top: .5rem; color: var(--accent); }
+.live { margin-left: .6rem; font-size: .8rem; color: var(--free); white-space: nowrap; }
+.live.stale { color: var(--occ); }
+.search { max-width: 320px; }
+.badge-out { font-size: .75rem; padding: .05rem .45rem; border-radius: 99px; background: #e9ecf1; }
+.badge-in { font-size: .75rem; padding: .05rem .45rem; border-radius: 99px; background: var(--occ-bg); color: #8e1b1b; }

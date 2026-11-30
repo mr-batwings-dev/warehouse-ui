@@ -46,6 +46,9 @@
 - Hosting on Vercel: Django rejected requests because Vercel sends the per-deployment hostname as
   `Host` → `VERCEL_URL` is now appended to `ALLOWED_HOSTS`. A hand-written `api/index.py` + rewrite
   made Django see every path as `/api/index` (404) → removed in favour of Vercel's Django preset.
+- Second improvement pass (pallet lookup, CSV export, live indicator, failure-path tests): running the
+  suite back-to-back returned `429` on login because every test logged in and the local server used the
+  default 60/min throttle → tests now reuse one token per role (a fresh one only where a test revokes it).
 - Hosted verification: the same Playwright suite was pointed at the hosted URLs and passed 14/14.
 
 ## Remaining uncertainty

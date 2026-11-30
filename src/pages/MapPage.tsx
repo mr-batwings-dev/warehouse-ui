@@ -36,7 +36,13 @@ export default function MapPage() {
           <p className="muted" data-testid="map-summary">
             <strong>{data.summary.occupied}</strong> occupied · <strong>{data.summary.free}</strong> free ·{' '}
             {data.summary.capacity} storage locations
+            <span className={`live ${error ? 'stale' : ''}`} data-testid="live-indicator">
+              {error ? '● Offline' : '● Live'} · updated {new Date(data.generated_at).toLocaleTimeString()}
+            </span>
           </p>
+        )}
+        {operator && data && free.length === 0 && (
+          <p className="alert error" role="status">Warehouse full: unload a pallet before loading another.</p>
         )}
         <div aria-live="polite">
           {notice && <p className={`alert ${notice.kind}`} role={notice.kind === 'error' ? 'alert' : 'status'}>{notice.text}</p>}
