@@ -137,8 +137,8 @@ Differences from local: Postgres instead of SQLite (same constraints); serverles
 the login throttle uses per-instance memory, so it is weaker on serverless.
 
 The full Playwright suite was also run against the hosted UI/API (`UI_BASE_URL` / `API_BASE_URL`
-pointed at the URLs above): 14 passed in 1.3 min. That run left one deactivated `e2e_user-*` account
-on the hosted database.
+pointed at the URLs above): 19 passed in 1.3 min on the final deployment. Each such run leaves one
+deactivated `e2e_user-*` account on the hosted database (two exist now).
 
 ## Known limitations
 
